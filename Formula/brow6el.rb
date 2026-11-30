@@ -6,7 +6,7 @@ class Brow6el < Formula
   license "MIT"
 
   depends_on "cmake" => :build
-  depends_on "pkg-config" => :build
+  depends_on "pkgconf" => :build
   depends_on "libsixel"
   depends_on :macos
 
@@ -15,15 +15,13 @@ class Brow6el < Formula
   # so Homebrew must not rewrite their IDs to the (too-long-to-fit) opt path.
   preserve_rpath
 
-  on_arm do
-    resource "cef" do
+  resource "cef" do
+    on_arm do
       url "https://cef-builds.spotifycdn.com/cef_binary_148.0.8+g18e00ea+chromium-148.0.7778.96_macosarm64_beta_minimal.tar.bz2"
       sha256 "d96d8081a7c06dfdb979455f30868f9605eeb170671b542252944016914a3121"
     end
-  end
 
-  on_intel do
-    resource "cef" do
+    on_intel do
       url "https://cef-builds.spotifycdn.com/cef_binary_148.0.8+g18e00ea+chromium-148.0.7778.96_macosx64_beta_minimal.tar.bz2"
       sha256 "c13c99f730cd144898523d052905e4e5686443a66a1a5f490d8d0c6f1b7bbd20"
     end
@@ -67,14 +65,14 @@ class Brow6el < Formula
     # linkage fixer tries to rewrite these to the (too-long) opt path and fails
     # on Mach-O header padding. Chromium loads them by explicit path at runtime,
     # so give them @rpath IDs (which Homebrew leaves alone, like the already
-    # @rpath'd libvk_swiftshader.dylib) and re-sign ad-hoc, since install_name_tool
-    # invalidates the signature.
+    # @rpath'd libvk_swiftshader.dylib) and re-sign ad-hoc, since rewriting the
+    # ID invalidates the signature.
     libdir = prefix/"brow6el.app/Contents/Frameworks/Chromium Embedded Framework.framework/Versions/A/Libraries"
     ["libcef_sandbox.dylib", "libEGL.dylib", "libGLESv2.dylib"].each do |name|
       lib = libdir/name
       next unless lib.exist?
 
-      system "install_name_tool", "-id", "@rpath/#{name}", lib
+      MachO::Tools.change_dylib_id(lib, "@rpath/#{name}")
       system "codesign", "--force", "--sign", "-", lib
     end
 
